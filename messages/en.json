@@ -549,6 +549,7 @@
     "meeting_came": "Came",
     "meeting_missed": "Missed",
     "meeting_reminder_title": "Please come to the next parent meeting",
+    "helper_title": "You are invited to help at a class",
     "grade": "Grade {grade}",
     "notices_title": "Notices",
     "notices_empty": "No notices yet.",

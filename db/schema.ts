@@ -231,6 +231,59 @@ export const meetingReminders = sqliteTable(
 );
 
 /**
+ * A parent asked to help at a class (supervision, arrangements), chosen by hand by
+ * staff through their child: every row is one child's family. This is the parent's
+ * record, never the child's — it has nothing to do with `attendance` and must never
+ * count as a leave. `present`: null = not marked yet, true = came, false = did not.
+ */
+export const classHelpers = sqliteTable(
+  "class_helpers",
+  {
+    id: id(),
+    classId: text("class_id").notNull().references(() => classSessions.id, { onDelete: "cascade" }),
+    studentId: text("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+    present: bool("present"),
+    markedBy: text("marked_by").references(() => users.id, { onDelete: "set null" }),
+    markedAt: ts("marked_at"),
+    /** When an invitation reached at least one of the family's phones. */
+    invitedAt: ts("invited_at"),
+    /** When a reminder last reached at least one of the family's phones. */
+    remindedAt: ts("reminded_at"),
+    /** Set on the duty that made a run of two or more missed duties, once its notice was sent. */
+    missedNoticeAt: ts("missed_notice_at"),
+    addedBy: text("added_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("class_helpers_uq").on(t.classId, t.studentId), index("class_helpers_student_idx").on(t.studentId)],
+);
+
+/**
+ * A notification to a class's helpers at a time staff chose: the invitation, or a
+ * reminder. It goes to the helper families only (their own phones), worded in Tamil
+ * and English. The once-a-minute Cron Trigger sends each pending row whose time has
+ * come; one more than 30 minutes late becomes `missed` for staff to send by hand.
+ */
+export const helperMessages = sqliteTable(
+  "helper_messages",
+  {
+    id: id(),
+    classId: text("class_id").notNull().references(() => classSessions.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // invite | reminder
+    sendAt: ts("send_at").notNull(),
+    status: text("status").notNull().default("pending"), // pending | sent | missed
+    sentAt: ts("sent_at"),
+    /** Families it was for, and how many of them it reached on at least one phone. */
+    families: integer("families"),
+    reached: integer("reached"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("helper_messages_due_idx").on(t.status, t.sendAt), index("helper_messages_class_idx").on(t.classId)],
+);
+
+/**
  * What a parent gets one result for. A Grade 4/5 test is two papers, Part 1 and Part 2 (the
  * scholarship exam's Paper I and Paper II), sat on one day or on different days, and its result is
  * their total. A model exam is a full mock: both parts on one day. A test with a single paper (a

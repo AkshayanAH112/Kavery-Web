@@ -268,6 +268,23 @@ database page returning 500 until it is restarted.
   parent turns notifications on or opens the parent page with them on (`/api/push/link`), and cleared
   on sign-out. The parent page shows the reminder in both languages and the family's meeting record;
   staff get a "Parents to remind" list with a prefilled WhatsApp message.
+- **Parent helpers** (`lib/keda/helpers.ts`, `lib/keda/helper-text.ts`, `components/keda/class-helpers.tsx`
+  on the class page, `/api/classes/[id]/helpers/*`, permission `helpers.manage`): staff choose families
+  by hand, through a child on the class's active roster, to help at that class (`class_helpers`, one
+  row per family). **This is the parent's record, not the child's: it never goes through
+  `recordAttendance()` and never touches leaves, alerts or locks.** `present` is null (not marked),
+  true or false. Notifications are `helper_messages` rows (`invite` | `reminder`) at a time staff
+  chose, sent by the same Cron Trigger as scheduled notifications (`runDueHelperMessages()` in
+  `/api/cron/push`), claimed by the UPDATE that checks `status`, so a send is never doubled; more
+  than 30 minutes late it becomes `missed`. An invitation goes to helpers not yet invited, and to a
+  family added after it went out straight away; a reminder to every helper not marked. They reach
+  only the family's own phones (`sendPushToFamilies()` over the child and their brothers and
+  sisters on the same guardian phone, as for meetings). `invitedAt`/`remindedAt` are set only when
+  a phone received it. A family whose newest two or more marked duties were all missed gets one
+  note (`missedNoticeAt` on the duty that made the run). A sent message cannot be edited or
+  deleted. The parent page (`helperDutiesForParent()`) shows a duty only once the family has been
+  told, never before the time staff chose. Guardian phones and WhatsApp links are for
+  `education.manage` only.
 - **Site details** (`lib/site-settings.ts`, `/api/site-settings`, console → Site details): contact
   lines, the About page's text in both languages, class times, office bearers, and contact people
   (club or KEDA, name, phone — listed under Contact with call and WhatsApp links). The About page

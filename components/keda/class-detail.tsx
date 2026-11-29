@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Loader2, ArrowLeft, CheckCircle2, CheckCheck, XCircle, Search, Pencil, Trash2, X, AlertTriangle, Lock, LockOpen } from "lucide-react";
 import { ConfirmDialog, AlertModal, Modal } from "@/components/console/confirm-dialog";
 import { searchText } from "@/lib/keda/bamini";
+import ClassHelpers from "./class-helpers";
 
 export default function ClassAttendancePage() {
   const params = useParams();
@@ -244,6 +245,8 @@ export default function ClassAttendancePage() {
           </div>
         </div>
       </div>
+
+      <ClassHelpers classId={classSession._id} classDate={classSession.date} classTime={classSession.time ?? null} grade={classSession.grade} />
 
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center">

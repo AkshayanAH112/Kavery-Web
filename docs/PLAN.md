@@ -227,6 +227,23 @@ suites, against the production Worker in the local Workers runtime: all three pa
 - The January promotion, with two faults in the original job fixed: a Grade 3 student could be
   promoted twice in one run, and running the job twice promoted everyone again.
 
+**Built ✅** — parent helpers for a class (added 2026-11-29):
+
+- On a class's page, staff choose by hand any number of parents to help with supervision and
+  arrangements, picking them through their child on that class's roster. Each family's record
+  (asked, came, missed, last time) is shown while choosing, so the duty can be shared out fairly.
+- Staff set every notification and its time: the invitation and any number of reminders, each sent
+  at the date and time they choose (or straight away) by the once-a-minute Cron Trigger. Only those
+  families' phones get them, in Tamil and English. It is an invitation only: parents do not reply in
+  the app, and the message tells them to contact KEDA staff if they need anything.
+- Staff mark each helper as came or didn't come. A family that misses two duties in a row is sent
+  one note asking them to tell KEDA beforehand when they cannot come.
+- Administrators, education managers and attendance markers can all manage helpers; only education
+  staff see the guardian's phone and the WhatsApp link for families without notifications.
+- The parent page shows a duty once the family has been told about it.
+- Checked by scripted runs on the dev server and under `npm run preview` (including the Cron
+  Trigger). Not yet tried by hand in a browser or on a phone.
+
 **Still to do:**
 
 - Schedule the promotion (a Cloudflare Cron Trigger calling `POST /api/cron/promote-students`) —

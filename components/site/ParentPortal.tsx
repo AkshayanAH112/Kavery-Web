@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, BellRing, CalendarCheck, Check, Images, Loader2, LogOut, Megaphone, MonitorCheck, QrCode, UserPlus, UserRound, UsersRound, X } from "lucide-react";
+import { AlertCircle, BellRing, CalendarCheck, Check, HandHeart, Images, Loader2, LogOut, Megaphone, MonitorCheck, QrCode, UserPlus, UserRound, UsersRound, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import ResultsView, { CurrentExam, type ResultsPayload } from "@/components/site/ResultsView";
 import { nextMeetingText, type NextMeeting } from "@/lib/keda/meeting-text";
@@ -31,6 +31,8 @@ type Child = ResultsPayload & {
     next: NextMeeting | null;
     reminder: { missed: number; text: { ta: string; en: string } } | null;
   };
+  /** Classes this family has been asked to help at, from today on. */
+  helping?: { date: string; time: string | null; grade: number; text: { ta: string; en: string } }[];
 };
 type Me = {
   children: Child[];
@@ -271,6 +273,21 @@ function ChildPanel({ child }: { child: Child }) {
           </p>
         </section>
       )}
+
+      {/* A request to come and help: in both languages, like the meeting reminder. */}
+      {child.helping?.map((duty) => (
+        <section key={duty.date} className="live-card border-2 border-accent p-6 md:p-8">
+          <h2 className="flex items-center gap-2 text-xl font-extrabold text-fg">
+            <HandHeart size={22} aria-hidden className="shrink-0 text-accent" /> {t("helper_title")}
+          </h2>
+          <p lang="ta" className="mt-4 text-lg leading-relaxed text-fg">
+            {duty.text.ta}
+          </p>
+          <p lang="en" className="mt-3 leading-relaxed text-muted-foreground">
+            {duty.text.en}
+          </p>
+        </section>
+      ))}
 
       {/* The rank in the latest exam leads: it is what a parent opens the page for after results come out. */}
       <CurrentExam results={child.results} />

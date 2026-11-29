@@ -57,6 +57,13 @@
       "when": 1795837384312,
       "tag": "0007_absence_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795967445165,
+      "tag": "0008_class_helpers",
+      "breakpoints": true
     }
   ]
 }

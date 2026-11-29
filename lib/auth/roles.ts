@@ -24,6 +24,8 @@ export const PERMISSIONS = {
   "education.manage": ["admin", "education"],
   /** Scan or mark attendance for a class. Nothing else in the LMS. */
   "attendance.mark": ["admin", "education", "attendance"],
+  /** Choose the parents who help at a class, set their notifications and mark whether they came. */
+  "helpers.manage": ["admin", "education", "attendance"],
   /** Tournaments, publishing and deleting cricket records. */
   "cricket.manage": ["admin"],
   /** Teams, squads, matches and ball-by-ball scoring. */
@@ -51,7 +53,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_SUMMARIES: Record<Role, string> = {
   admin: "Everything: staff, members, the public site, education and cricket.",
   education: "KEDA classes: students, attendance, exams and marks. No club membership.",
-  attendance: "Marks attendance for a class. Cannot see marks, members or staff.",
+  attendance: "Marks attendance for a class and manages its parent helpers. Cannot see marks, members or staff.",
   scorer: "Sets up teams and matches and scores them ball by ball.",
   editor: "Writes news and manages the gallery.",
 };
