@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { CalendarClock, ExternalLink, ImagePlus, Loader2, RefreshCw, Send, Smartphone, Trash2 } from "lucide-react";
 import type { PushConsole } from "@/lib/push-schedules";
-import { PUSH_TOPICS, type PushTopic } from "@/lib/push-topics";
+import { FamilyRecipientPicker } from "./FamilyRecipientPicker";
+import { PUSH_AUDIENCES, PUSH_TOPICS, type PushAudience } from "@/lib/push-topics";
 import { POSTER, uploadImage } from "@/lib/upload-client";
 import { NoticeManager } from "./NoticeManager";
 import { ScheduleFields, formatWhen, newDraft, ruleFrom, type ScheduleDraft } from "./ScheduleFields";
 import { ScheduleManager } from "./ScheduleManager";
 import { Badge, Button, Card, CardHeader, Field, Note, fieldClass } from "./ui";
 
-const TOPIC_LABELS: Record<PushTopic, string> = {
+const TOPIC_LABELS: Record<PushAudience, string> = {
+  families: "Selected students’ parents",
   cricket: "Cricket followers",
   news: "Club news followers",
   keda: "KEDA parents and students",
@@ -33,7 +35,9 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 
 export function PushComposer({ initial }: { initial: PushConsole }) {
   const [overview, setOverview] = useState(initial);
-  const [topic, setTopic] = useState<PushTopic>("cricket");
+  const [topic, setTopic] = useState<PushAudience>("cricket");
+  const [studentIds, setStudentIds] = useState<string[]>([]);
+  const families = topic === "families";
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [poster, setPoster] = useState<PosterState>({ status: "none" });
@@ -107,13 +111,15 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
     setMessage(null);
     const content = {
       topic,
+      studentIds: families ? studentIds : undefined,
       title,
       body: body || undefined,
       url: (form.get("url") as string) || undefined,
-      image: poster.status === "ready" ? { url: poster.url, publicId: poster.publicId } : undefined,
+      image: !families && poster.status === "ready" ? { url: poster.url, publicId: poster.publicId } : undefined,
     };
     const reset = async () => {
       formEl.reset();
+      setStudentIds([]);
       setTitle("");
       setBody("");
       removePoster();
@@ -169,7 +175,7 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
     }
   }
 
-  const audience = overview.counts[topic];
+  const audience = families ? overview.students.filter((s) => s.reachable && studentIds.includes(s.id)).length : overview.counts[topic];
   const uploading = poster.status === "uploading";
   const posterProblem = poster.status === "failed";
 
@@ -183,15 +189,16 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
             </div>
           )}
           <form onSubmit={send} className="space-y-5">
-            <Field label="Send to" hint={`${audience} device${audience === 1 ? "" : "s"} follow this topic.`}>
-              <select className={fieldClass} value={topic} onChange={(e) => setTopic(e.target.value as PushTopic)}>
-                {PUSH_TOPICS.map((t) => (
+            <Field label="Send to" hint={families ? "Only devices linked through the parent page receive this message." : `${audience} device${audience === 1 ? "" : "s"} follow this topic.`}>
+              <select className={fieldClass} value={topic} disabled={uploading || busy} onChange={(e) => { setTopic(e.target.value as PushAudience); setMessage(null); if (e.target.value === "families") removePoster(); }}>
+                {PUSH_AUDIENCES.map((t) => (
                   <option key={t} value={t}>
                     {TOPIC_LABELS[t]}
                   </option>
                 ))}
               </select>
             </Field>
+            {families && <FamilyRecipientPicker students={overview.students} selected={studentIds} onChange={setStudentIds} />}
             <Field label="Title" hint={`Shown in bold on the lock screen. Keep it under about 40 characters (${title.length}/80).`}>
               <input name="title" required maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} />
             </Field>
@@ -199,7 +206,7 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
               <textarea name="body" maxLength={240} rows={3} value={body} onChange={(e) => setBody(e.target.value)} className={`${fieldClass} py-2.5`} />
             </Field>
 
-            <div>
+            {!families && <div>
               <span className="mb-1.5 block text-sm font-semibold">Poster (optional)</span>
               <input
                 ref={fileInput}
@@ -255,12 +262,12 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
 
             <Field
               label={poster.status === "none" ? "Opens (optional)" : "More details link (optional)"}
               hint={
-                poster.status === "none"
+                families ? "Leave empty to open the parent page." : poster.status === "none"
                   ? "A page on this site, starting with a slash. Leave empty to open the home page."
                   : "A page on this site, starting with a slash, shown as a button under the poster."
               }
@@ -296,6 +303,7 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
                 ))}
               </div>
             </fieldset>
+            {families && when === "later" && <p className="text-sm text-muted-foreground">Scheduled sends use this selection and skip students who become inactive.</p>}
             {when === "later" && draft && <ScheduleFields value={draft} onChange={setDraft} />}
 
             {message && (
@@ -308,24 +316,24 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
                 )}
               </Note>
             )}
-            <Button type="submit" disabled={busy || uploading || posterProblem || !overview.configured || (when === "now" && audience === 0) || (when === "later" && !(draft && ruleFrom(draft)))}>
+            <Button type="submit" disabled={busy || (families && studentIds.length === 0) || uploading || posterProblem || !overview.configured || (when === "now" && audience === 0) || (when === "later" && !(draft && ruleFrom(draft)))}>
               {when === "later" ? <CalendarClock size={16} aria-hidden /> : <Send size={16} aria-hidden />}
               {busy ? (when === "later" ? "Scheduling…" : "Sending…") : uploading ? "Waiting for the poster…" : when === "later" ? "Schedule notification" : "Send notification"}
             </Button>
-            {overview.configured && audience === 0 && (
+            {!families && overview.configured && audience === 0 && (
               <p className="text-sm text-muted-foreground">{when === "later" ? "Nobody follows this topic yet. It goes to whoever follows it by then." : "Nobody follows this topic yet, so there is no one to send to."}</p>
             )}
           </form>
         </Card>
 
-        <ScheduleManager schedules={overview.schedules} topicLabels={TOPIC_LABELS} configured={overview.configured} onChanged={refresh} />
+        <ScheduleManager students={overview.students} schedules={overview.schedules} topicLabels={TOPIC_LABELS} configured={overview.configured} onChanged={refresh} />
         <NoticeManager notices={overview.notices} topicLabels={TOPIC_LABELS} onChanged={refresh} />
       </div>
 
       <div className="space-y-6">
         <Card className="p-6">
           <CardHeader title="Preview" description="How it arrives on a phone." action={<Smartphone size={20} aria-hidden className="text-muted-foreground" />} />
-          <NotificationPreview title={title} body={body} image={preview} />
+          <NotificationPreview title={title} body={body} image={preview} families={families} />
         </Card>
 
         <Card className="p-6">
@@ -359,7 +367,7 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
                 <div className="min-w-0">
                   <p className="font-semibold">{entry.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    {TOPIC_LABELS[entry.topic as PushTopic] ?? entry.topic} · {entry.delivered} delivered
+                    {TOPIC_LABELS[entry.topic as PushAudience] ?? entry.topic} · {entry.delivered} delivered
                     {entry.failed ? `, ${entry.failed} failed` : ""} · {timeFormat.format(entry.createdAt)}
                   </p>
                 </div>
@@ -376,7 +384,7 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
  * A notification as Android draws it when expanded: app line, title, text, and
  * the picture cropped to a wide strip. Under it, the poster page it opens.
  */
-function NotificationPreview({ title, body, image }: { title: string; body: string; image: string | null }) {
+function NotificationPreview({ title, body, image, families }: { title: string; body: string; image: string | null; families: boolean }) {
   return (
     <div className="mt-4 space-y-4">
       <div className="rounded-2xl bg-muted p-3">
@@ -406,7 +414,7 @@ function NotificationPreview({ title, body, image }: { title: string; body: stri
             <img src={image} alt="" className="block h-auto w-full" />
           </div>
         </>
-      ) : (
+      ) : !families && (
         <p className="text-sm text-muted-foreground">Add a poster to send a notice parents can open full size.</p>
       )}
     </div>

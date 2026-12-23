@@ -14,7 +14,7 @@ import { PhotoSource } from "@/components/console/photo-editor";
 import { RegistrationNumberInput, registrationNumberProblem, tidyRegistrationNumber } from "@/components/keda/registration-number";
 import { BaminiInput, BaminiToggle, useBaminiTyping } from "@/components/keda/bamini-input";
 import { ChoiceInput, useStudentChoices } from "@/components/keda/choice-input";
-import { searchText } from "@/lib/keda/bamini";
+import { baminiToUnicode, searchText } from "@/lib/keda/bamini";
 
 export default function StudentsPage() {
   return (
@@ -232,11 +232,19 @@ function StudentsPageContent() {
     }
   };
 
-  const filteredStudents = students.filter(s =>
-    searchText(s.name).includes(searchText(searchQuery)) &&
-    (filterBatch === "" || s.batchId?._id === filterBatch) &&
-    (filterGrade === "" || String(s.grade) === filterGrade)
-  );
+  const query = searchQuery.trim();
+  const nameQuery = searchText(query);
+  const indexQuery = tidyRegistrationNumber(query);
+  const isIndexQuery = /^(?:KEDA(?:\/|$)|\d)/.test(indexQuery);
+  const tamilQuery = bamini && !isIndexQuery && !/[\u0B80-\u0BFF]/.test(query) ? baminiToUnicode(query) : "";
+  const tamilNameQuery = searchText(tamilQuery);
+  const filteredStudents = students.filter(s => {
+    const name = searchText(s.name);
+    const matches = name.includes(nameQuery) || (tamilNameQuery && name.includes(tamilNameQuery)) ||
+      (s.registrationNumber && tidyRegistrationNumber(s.registrationNumber).includes(indexQuery));
+    return matches && (filterBatch === "" || s.batchId?._id === filterBatch) &&
+      (filterGrade === "" || String(s.grade) === filterGrade);
+  });
 
   const toggleActive = async (student: any, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -310,12 +318,13 @@ function StudentsPageContent() {
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
-          <BaminiInput
-            bamini={bamini}
-            placeholder="Search students by name..."
+          <input
+            type="search"
+            aria-label="Search students by name or index number"
+            placeholder="Search by name or index number…"
             className="field pl-10"
             value={searchQuery}
-            onValueChange={setSearchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
         <select
@@ -341,6 +350,7 @@ function StudentsPageContent() {
       </div>
       {/* Also decides how the search box reads the keys. */}
       <BaminiToggle on={bamini} onChange={setBamini} className="-mt-2" />
+      {tamilQuery && tamilQuery !== query && <p className="-mt-2 text-sm text-muted-foreground" lang="ta">{tamilQuery}</p>}
 
       {loading ? (
         <div className="flex justify-center p-12"><Loader2 className="animate-spin text-muted-foreground" size={32} /></div>

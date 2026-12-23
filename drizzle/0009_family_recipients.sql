@@ -1,0 +1,1 @@
+ALTER TABLE `push_schedules` ADD `student_ids` text;

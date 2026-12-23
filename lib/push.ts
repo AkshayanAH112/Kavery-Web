@@ -3,7 +3,8 @@ import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { getDb, getSecret, schema } from "@/lib/db";
 import { noticePath } from "./notices";
-import { PUSH_TOPICS, type PushTopic } from "./push-topics";
+import { PUSH_TOPICS, type PushAudience, type PushTopic } from "./push-topics";
+import { activeRecipientIds } from "./push-families";
 
 export function isPushConfigured() {
   return !!(getSecret("VAPID_PUBLIC_KEY") && getSecret("VAPID_PRIVATE_KEY") && getSecret("VAPID_SUBJECT"));
@@ -63,14 +64,12 @@ export async function sendPushToTopic(topic: PushTopic, content: PushContent) {
  * notifications. Nobody else's device receives it, whatever topics they follow.
  */
 export async function sendPushToFamilies(studentIds: string[], content: PushContent) {
-  // Called with one family at a time; D1 takes at most 100 bound values per statement.
-  studentIds = studentIds.slice(0, 50);
   if (!isPushConfigured() || studentIds.length === 0) return { delivered: 0, failed: 0, skipped: 0, configured: isPushConfigured() };
   const P = schema.pushSubscriptions;
   const targets = await getDb()
     .select()
     .from(P)
-    .where(sql`exists (select 1 from json_each(${P.studentIds}) where json_each.value in ${studentIds})`);
+    .where(sql`exists (select 1 from json_each(${P.studentIds}) where value in (select value from json_each(${JSON.stringify(studentIds)})))`);
   return deliver(targets, content, "keda");
 }
 
@@ -122,7 +121,8 @@ async function deliver(targets: (typeof schema.pushSubscriptions.$inferSelect)[]
  * `noticeId` instead reuses an existing page, as a repeating schedule does.
  */
 export async function sendAndLog(input: {
-  topic: PushTopic;
+  topic: PushAudience;
+  studentIds?: string[] | null;
   title: string;
   body?: string | null;
   url?: string | null;
@@ -131,6 +131,7 @@ export async function sendAndLog(input: {
   sentBy?: string | null;
 }) {
   const { topic, title, poster, notice } = input;
+  if (topic === "families" && (poster || notice || !input.studentIds?.length)) throw new Error("Choose students for a text notification.");
   const body = input.body || undefined;
   const url = input.url || undefined;
   const db = getDb();
@@ -140,11 +141,9 @@ export async function sendAndLog(input: {
     .returning({ id: schema.pushLog.id });
 
   const page = poster ? { id: entry.id, image: poster.url } : notice;
-  const result = await sendPushToTopic(
-    topic,
-    // The notice page carries the staff link as its "More details" button.
-    page ? { title, body, url: noticePath(page.id), image: page.image, tag: `notice-${page.id}` } : { title, body, url },
-  );
+  const result = topic === "families"
+    ? await sendPushToFamilies(await activeRecipientIds(input.studentIds!), { title, body, url: url ?? "/{locale}/parents", tag: `family-${entry.id}` })
+    : await sendPushToTopic(topic, page ? { title, body, url: noticePath(page.id), image: page.image, tag: `notice-${page.id}` } : { title, body, url });
   await db.update(schema.pushLog).set({ delivered: result.delivered, failed: result.failed }).where(eq(schema.pushLog.id, entry.id));
   return { ...result, logId: entry.id, notice: page ? noticePath(page.id, "en") : null };
 }

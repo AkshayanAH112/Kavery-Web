@@ -684,6 +684,7 @@ export const pushSchedules = sqliteTable(
   {
     id: id(),
     topic: text("topic").notNull(),
+    studentIds: json<string[]>("student_ids"),
     title: text("title").notNull(),
     body: text("body"),
     url: text("url"),

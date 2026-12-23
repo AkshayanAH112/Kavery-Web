@@ -10,7 +10,7 @@ export default async function PushPage() {
   await requireSession("push.send");
   return (
     <div className="space-y-8">
-      <PageHeader title="Notifications" description="Send a push notification now or at a time you choose, once or on a repeat, with a poster if you like. It reaches everyone who chose that topic on the public site, even when the app is closed." />
+      <PageHeader title="Notifications" description="Send a notification to topic subscribers or to the parents of selected KEDA students. Send it now or schedule it for later." />
       <PushComposer initial={await getPushConsole()} />
     </div>
   );

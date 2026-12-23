@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, ImagePlus, Loader2, Pause, Pencil, Play, Repeat, Send, Trash2 } from "lucide-react";
+import { FamilyRecipientPicker } from "./FamilyRecipientPicker";
+import type { FamilyRecipient } from "@/lib/push-families";
 import type { ScheduleItem } from "@/lib/push-schedules";
 import { describeRule } from "@/lib/push-schedule";
-import { PUSH_TOPICS, type PushTopic } from "@/lib/push-topics";
+import { PUSH_TOPICS, type PushTopic, type PushAudience } from "@/lib/push-topics";
 import { POSTER, uploadImage } from "@/lib/upload-client";
 import { ConfirmDialog, Modal } from "./confirm-dialog";
 import { ScheduleFields, draftFrom, formatWhen, ruleFrom, type ScheduleDraft } from "./ScheduleFields";
@@ -15,7 +17,7 @@ const shortFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Colombo",
 type Message = { tone: "error" | "success"; text: string } | null;
 
 /** Notifications waiting to go out, once or on a repeat, with pause, edit, send now and delete. */
-export function ScheduleManager({ schedules, topicLabels, configured, onChanged }: { schedules: ScheduleItem[]; topicLabels: Record<PushTopic, string>; configured: boolean; onChanged: () => Promise<void> }) {
+export function ScheduleManager({ students, schedules, topicLabels, configured, onChanged }: { students: FamilyRecipient[]; schedules: ScheduleItem[]; topicLabels: Record<PushAudience, string>; configured: boolean; onChanged: () => Promise<void> }) {
   const [editing, setEditing] = useState<ScheduleItem | null>(null);
   const [deleting, setDeleting] = useState<ScheduleItem | null>(null);
   const [sending, setSending] = useState<ScheduleItem | null>(null);
@@ -72,7 +74,7 @@ export function ScheduleManager({ schedules, topicLabels, configured, onChanged 
                       {item.status === "missed" && <Badge tone="danger">Missed</Badge>}
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {topicLabels[item.topic as PushTopic] ?? item.topic} · {describeRule(item)}
+                      {topicLabels[item.topic as PushAudience] ?? item.topic} {item.studentIds && `(${item.studentIds.length} selected)`} · {describeRule(item)}
                     </p>
                     <p className="text-sm">
                       {item.status === "active" && item.nextAt ? (
@@ -123,6 +125,7 @@ export function ScheduleManager({ schedules, topicLabels, configured, onChanged 
       {editing && (
         <EditSchedule
           key={editing.id}
+          students={students}
           item={editing}
           topicLabels={topicLabels}
           onClose={() => setEditing(null)}
@@ -169,8 +172,10 @@ export function ScheduleManager({ schedules, topicLabels, configured, onChanged 
 
 type Poster = { url: string; publicId: string } | null;
 
-function EditSchedule({ item, topicLabels, onClose, onSaved }: { item: ScheduleItem; topicLabels: Record<PushTopic, string>; onClose: () => void; onSaved: (nextAt: number) => Promise<void> }) {
-  const [topic, setTopic] = useState(item.topic as PushTopic);
+function EditSchedule({ students, item, topicLabels, onClose, onSaved }: { students: FamilyRecipient[]; item: ScheduleItem; topicLabels: Record<PushAudience, string>; onClose: () => void; onSaved: (nextAt: number) => Promise<void> }) {
+  const [topic, setTopic] = useState(item.topic as PushAudience);
+  const families = topic === "families";
+  const [studentIds, setStudentIds] = useState(() => (item.studentIds ?? []).filter((id) => students.some((s) => s.id === id)));
   const [title, setTitle] = useState(item.title);
   const [body, setBody] = useState(item.body);
   const [url, setUrl] = useState(item.url);
@@ -216,7 +221,7 @@ function EditSchedule({ item, topicLabels, onClose, onSaved }: { item: ScheduleI
       const res = await fetch(`/api/push/schedules/${item.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ topic, title, body, url, image: poster ?? undefined, rule }),
+        body: JSON.stringify({ topic, studentIds: families ? studentIds : undefined, title, body, url, image: poster ?? undefined, rule }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; nextAt?: number };
       if (!res.ok) throw new Error(data.error ?? "Could not save. Try again.");
@@ -242,14 +247,14 @@ function EditSchedule({ item, topicLabels, onClose, onSaved }: { item: ScheduleI
           <Button variant="secondary" className="flex-1" onClick={onClose}>
             Cancel
           </Button>
-          <Button className="flex-1" onClick={save} disabled={saving || uploading || !title.trim() || !rule}>
+          <Button className="flex-1" onClick={save} disabled={saving || (families && !studentIds.length) || uploading || !title.trim() || !rule}>
             {saving ? "Saving…" : uploading ? "Waiting for the poster…" : "Save changes"}
           </Button>
         </>
       }
     >
       <div className="mt-6 space-y-5">
-        <Field label="Send to">
+        {families ? <FamilyRecipientPicker students={students} selected={studentIds} onChange={setStudentIds} /> : <Field label="Send to">
           <select className={fieldClass} value={topic} onChange={(e) => setTopic(e.target.value as PushTopic)}>
             {PUSH_TOPICS.map((t) => (
               <option key={t} value={t}>
@@ -257,7 +262,7 @@ function EditSchedule({ item, topicLabels, onClose, onSaved }: { item: ScheduleI
               </option>
             ))}
           </select>
-        </Field>
+        </Field>}
         <Field label="Title" hint={`${title.length}/80`}>
           <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} className={fieldClass} />
         </Field>
@@ -265,7 +270,7 @@ function EditSchedule({ item, topicLabels, onClose, onSaved }: { item: ScheduleI
           <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={240} rows={3} className={`${fieldClass} py-2.5`} />
         </Field>
 
-        <div className="flex gap-4">
+        {!families && <div className="flex gap-4">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element -- the stored poster or a local preview
             <img src={image} alt="Poster" className="h-32 w-24 shrink-0 rounded-[var(--field-radius)] border border-line bg-muted object-contain" />
@@ -287,7 +292,7 @@ function EditSchedule({ item, topicLabels, onClose, onSaved }: { item: ScheduleI
               <ImagePlus size={16} aria-hidden /> {image ? "Replace poster" : "Add a poster"}
             </Button>
           </div>
-        </div>
+        </div>}
 
         <Field label={image ? "More details link (optional)" : "Opens (optional)"} hint="A page on this site, starting with a slash.">
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="/en/news" maxLength={300} className={fieldClass} />

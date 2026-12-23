@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { validateRecipients } from "@/lib/push-families";
 import { authorize } from "@/lib/auth/guard";
 import { deleteMedia, ownMedia } from "@/lib/content/server";
 import { getDb, schema } from "@/lib/db";
@@ -40,7 +41,12 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/pus
 
   const parsed = ScheduleInput.safeParse(json);
   if (!parsed.success) return scheduleError(parsed.error);
-  const { topic, title, body, url, image: imageInput, rule } = parsed.data;
+  const { topic, studentIds, title, body, url, image: imageInput, rule } = parsed.data;
+  if ((row.topic === "families") !== (topic === "families")) {
+    return Response.json({ error: "Create a new schedule to switch between a topic and selected families." }, { status: 400 });
+  }
+  const invalid = await validateRecipients(studentIds);
+  if (invalid) return invalid;
   const image = imageInput ? ownMedia(imageInput.url, imageInput.publicId, "notices") : null;
   if (imageInput && !image) return Response.json({ error: "That poster was not uploaded here. Choose it again." }, { status: 400 });
   const next = nextRun(rule);
@@ -62,7 +68,7 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/pus
 
   await db
     .update(S)
-    .set({ topic, title, body: body || null, url: url || null, ...poster, ...rule, status: row.status === "paused" ? "paused" : "active", nextAt: new Date(next) })
+    .set({ topic, studentIds: studentIds ?? null, title, body: body || null, url: url || null, ...poster, ...rule, status: row.status === "paused" ? "paused" : "active", nextAt: new Date(next) })
     .where(eq(S.id, row.id));
   // The old poster is only removed once nothing points at it.
   await deleteMedia(oldKeys.filter((k) => k !== image?.key));

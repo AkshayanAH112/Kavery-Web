@@ -3,7 +3,8 @@ import { getDb, schema } from "@/lib/db";
 import { deleteMedia } from "@/lib/content/server";
 import { getPushOverview, sendAndLog } from "@/lib/push";
 import { LATE_LIMIT_MS, nextRun, type ScheduleRule } from "@/lib/push-schedule";
-import type { PushTopic } from "@/lib/push-topics";
+import { listFamilyRecipients } from "@/lib/push-families";
+import type { PushAudience } from "@/lib/push-topics";
 
 const S = schema.pushSchedules;
 const L = schema.pushLog;
@@ -38,7 +39,7 @@ export async function deliverSchedule(row: ScheduleRow, sentBy?: string | null) 
   const db = getDb();
   const poster = row.image && row.imageKey ? { url: row.image, key: row.imageKey } : null;
   const notice = poster ? null : await liveNotice(row.noticeId);
-  const result = await sendAndLog({ topic: row.topic as PushTopic, title: row.title, body: row.body, url: row.url, poster, notice, sentBy: sentBy ?? row.createdBy });
+  const result = await sendAndLog({ topic: row.topic as PushAudience, studentIds: row.studentIds, title: row.title, body: row.body, url: row.url, poster, notice, sentBy: sentBy ?? row.createdBy });
   await db
     .update(S)
     .set({
@@ -125,6 +126,7 @@ export async function listSchedules() {
     .map((r) => ({
       id: r.id,
       topic: r.topic,
+      studentIds: r.studentIds,
       title: r.title,
       body: r.body ?? "",
       url: r.url ?? "",
@@ -146,7 +148,7 @@ export type ScheduleItem = Awaited<ReturnType<typeof listSchedules>>[number];
 
 /** Everything the Notifications console page shows. */
 export async function getPushConsole() {
-  const [overview, schedules] = await Promise.all([getPushOverview(), listSchedules()]);
-  return { ...overview, schedules };
+  const [overview, schedules, students] = await Promise.all([getPushOverview(), listSchedules(), listFamilyRecipients()]);
+  return { ...overview, schedules, students };
 }
 export type PushConsole = Awaited<ReturnType<typeof getPushConsole>>;
