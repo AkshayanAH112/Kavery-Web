@@ -1,7 +1,80 @@
-import math
+import html
+import os
+import re
+import shutil
+import subprocess
+import tempfile
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H = 1200, 630
+
+# Pillow draws Tamil unshaped unless it has libraqm (and FriBiDi), which the Windows wheels
+# do not ship with — vowel signs land on the wrong side ("பரெிய" for "பெரிய"). Lines with
+# Tamil are therefore drawn by headless Chrome, which shapes them, and pasted where Pillow
+# would have put them: the same pen position and baseline.
+TAMIL = re.compile("[\u0B80-\u0BFF]")
+CHROME_PATHS = [
+    os.environ.get("CHROME_PATH", ""),
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+    shutil.which("chrome") or "",
+    shutil.which("google-chrome") or "",
+    shutil.which("msedge") or "",
+]
+CSS_WEIGHT = {"Regular": 400, "Semilight": 350, "Bold": 700}
+MARKER = (255, 0, 255)
+
+
+def chrome():
+    for path in CHROME_PATHS:
+        if path and os.path.exists(path):
+            return path
+    raise SystemExit("Tamil text needs Chrome or Edge to shape it. Set CHROME_PATH.")
+
+
+def shaped_text(text, font, fill):
+    """Render one line in Chrome on a transparent page. Returns (image, pen_x, baseline_y)."""
+    family, style = font.getname()
+    size = font.size
+    r, g, b, a = fill if len(fill) == 4 else (*fill, 255)
+    # A 1px magenta box before the text: an empty inline-block sits on the baseline, so its
+    # pixel gives the baseline row and the pen's starting column.
+    page = f"""<!doctype html><meta charset="utf-8"><style>
+html,body{{margin:0;background:transparent}}
+p{{margin:0;padding:{size}px;white-space:pre;font:{CSS_WEIGHT.get(style, 400)} {size}px "{family}";color:rgba({r},{g},{b},{a / 255:.3f})}}
+i{{display:inline-block;width:1px;height:1px;background:rgb{MARKER}}}
+</style><p><i></i>{html.escape(text)}</p>"""
+    with tempfile.TemporaryDirectory() as tmp:
+        page_path = os.path.join(tmp, "line.html")
+        shot = os.path.join(tmp, "line.png")
+        with open(page_path, "w", encoding="utf-8") as f:
+            f.write(page)
+        subprocess.run(
+            [chrome(), "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+             "--default-background-color=00000000", f"--window-size={W + size * 4},{size * 4}",
+             f"--screenshot={shot}", "file:///" + page_path.replace("\\", "/")],
+            check=True, capture_output=True,
+        )
+        img = Image.open(shot).convert("RGBA")
+    px = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            if px[x, y][:3] == MARKER and px[x, y][3] == 255:
+                px[x, y] = (0, 0, 0, 0)
+                return img, x + 1, y + 1
+    raise SystemExit(f"Could not find the baseline marker while drawing {text!r}.")
+
+
+def draw_text(base, xy, text, fill, font):
+    """Pillow's draw.text((x, y)) with its default anchor: x is the pen, y the ascender line."""
+    if not TAMIL.search(text):
+        ImageDraw.Draw(base).text(xy, text, fill=fill, font=font)
+        return
+    img, pen_x, baseline_y = shaped_text(text, font, fill)
+    x, y = xy
+    base.alpha_composite(img, (round(x - pen_x), round(y + font.getmetrics()[0] - baseline_y)))
 
 def create_og_image(lang="en", output_path="public/brand/og-image.png"):
     # Base dark ink canvas
@@ -91,15 +164,15 @@ def create_og_image(lang="en", output_path="public/brand/og-image.png"):
     curr_y = 90
 
     # Eyebrow tag in crest yellow
-    text_draw.text((left_margin, curr_y), eyebrow_text, fill=(255, 242, 0, 255), font=font_eyebrow)
+    draw_text(base, (left_margin, curr_y), eyebrow_text, (255, 242, 0, 255), font_eyebrow)
     curr_y += 48
 
     # Title line 1 in pure white
-    text_draw.text((left_margin, curr_y), title_line1, fill=(255, 255, 255, 255), font=font_title1)
+    draw_text(base, (left_margin, curr_y), title_line1, (255, 255, 255, 255), font_title1)
     curr_y += 82 if lang == "ta" else 88
 
     # Title line 2 in crest yellow accent
-    text_draw.text((left_margin, curr_y), title_line2, fill=(255, 242, 0, 255), font=font_title2)
+    draw_text(base, (left_margin, curr_y), title_line2, (255, 242, 0, 255), font_title2)
     curr_y += 75 if lang == "ta" else 80
 
     # Thin separator line
@@ -107,7 +180,7 @@ def create_og_image(lang="en", output_path="public/brand/og-image.png"):
     curr_y += 28
 
     # Subtitle
-    text_draw.text((left_margin, curr_y), subtitle, fill=(189, 179, 181, 255), font=font_sub)
+    draw_text(base, (left_margin, curr_y), subtitle, (189, 179, 181, 255), font_sub)
     curr_y += 68
 
     # Pill for domain / URL
