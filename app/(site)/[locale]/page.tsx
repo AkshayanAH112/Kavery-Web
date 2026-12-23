@@ -248,7 +248,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <div className="container-x grid gap-14 pb-(--section-y) pt-[calc(var(--section-y)+5vw)] lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
           <Parallax distance={90} className="mx-auto w-full max-w-xs self-center lg:max-w-sm">
             <div className="-rotate-3 rounded-2xl bg-white p-6 shadow-[0_30px_70px_-20px_rgb(7_27_69/0.45)] ring-1 ring-line">
-              <Image src="/brand/keda-logo.webp" alt={CLUB.keda.name} width={640} height={674} className="h-auto w-full" />
+              <Image src="/brand/keda-logo.webp" alt={CLUB.keda.name} width={640} height={640} className="h-auto w-full" />
             </div>
           </Parallax>
 

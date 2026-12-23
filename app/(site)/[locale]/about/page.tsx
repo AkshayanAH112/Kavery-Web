@@ -100,7 +100,7 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
         <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
           <aside className="self-start">
             <div className="rounded-2xl bg-white p-5 ring-1 ring-line">
-              <Image src="/brand/keda-logo.webp" alt={CLUB.keda.name} width={640} height={674} className="mx-auto h-auto w-full max-w-56" />
+              <Image src="/brand/keda-logo.webp" alt={CLUB.keda.name} width={640} height={640} className="mx-auto h-auto w-full max-w-56" />
             </div>
             <dl className="mt-6">
               <Fact label={t("about.founded")} value={CLUB.keda.founded} />
