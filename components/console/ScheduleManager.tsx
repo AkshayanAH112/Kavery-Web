@@ -273,9 +273,9 @@ function EditSchedule({ students, item, topicLabels, onClose, onSaved }: { stude
         {!families && <div className="flex gap-4">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element -- the stored poster or a local preview
-            <img src={image} alt="Poster" className="h-32 w-24 shrink-0 rounded-[var(--field-radius)] border border-line bg-muted object-contain" />
+            <img src={image} alt="Poster" className="h-32 w-24 shrink-0 rounded-(--field-radius) border border-line bg-muted object-contain" />
           ) : (
-            <span className="flex h-32 w-24 shrink-0 items-center justify-center rounded-[var(--field-radius)] border border-dashed border-line text-center text-xs text-muted-foreground">No poster</span>
+            <span className="flex h-32 w-24 shrink-0 items-center justify-center rounded-(--field-radius) border border-dashed border-line text-center text-xs text-muted-foreground">No poster</span>
           )}
           <div className="flex min-w-0 flex-col justify-center gap-2">
             {uploading ? (

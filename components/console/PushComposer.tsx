@@ -225,14 +225,14 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
                   }}
                   onDragLeave={() => setDragging(false)}
                   onDrop={onDrop}
-                  className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--field-radius)] border-2 border-dashed px-6 py-8 text-center transition-colors ${dragging ? "border-fg bg-muted" : "border-line hover:bg-muted"}`}
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-(--field-radius) border-2 border-dashed px-6 py-8 text-center transition-colors ${dragging ? "border-fg bg-muted" : "border-line hover:bg-muted"}`}
                 >
                   <ImagePlus size={28} aria-hidden className="text-muted-foreground" />
                   <span className="font-semibold">Add a poster</span>
                   <span className="max-w-sm text-sm text-muted-foreground">Drop an image here or tap to choose one. JPEG, PNG or WebP. Parents open it full size, zoom in and save it.</span>
                 </label>
               ) : (
-                <div className="flex flex-col gap-4 rounded-[var(--field-radius)] border border-line p-3 sm:flex-row">
+                <div className="flex flex-col gap-4 rounded-(--field-radius) border border-line p-3 sm:flex-row">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
                   <img src={poster.preview} alt="Chosen poster" className="max-h-64 w-full rounded-[calc(var(--field-radius)-2px)] bg-muted object-contain sm:w-44" />
                   <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
@@ -285,7 +285,7 @@ export function PushComposer({ initial }: { initial: PushConsole }) {
                 ).map(([value, label, Icon]) => (
                   <label
                     key={value}
-                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--field-radius)] border px-3 text-[0.9375rem] font-semibold transition-colors has-[:focus-visible]:outline-2 ${when === value ? "border-fg bg-surface text-fg" : "border-line bg-surface text-muted-foreground hover:bg-muted"}`}
+                    className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-(--field-radius) border px-3 text-[0.9375rem] font-semibold transition-colors has-focus-visible:outline-2 ${when === value ? "border-fg bg-surface text-fg" : "border-line bg-surface text-muted-foreground hover:bg-muted"}`}
                   >
                     <input
                       type="radio"
@@ -400,7 +400,7 @@ function NotificationPreview({ title, body, image, families }: { title: string; 
           {body && <p className="mt-0.5 line-clamp-3 text-sm text-muted-foreground">{body}</p>}
           {image && (
             // eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file
-            <img src={image} alt="" className="mt-3 aspect-[2/1] w-full rounded-lg bg-muted object-cover" />
+            <img src={image} alt="" className="mt-3 aspect-2/1 w-full rounded-lg bg-muted object-cover" />
           )}
         </div>
       </div>

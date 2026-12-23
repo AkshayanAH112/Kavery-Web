@@ -461,7 +461,7 @@ function StudentsPageContent() {
             <form onSubmit={handleCreate} className="space-y-4">
               {/* The photo is printed on the ID card, so it is cropped to the card's frame. */}
               <div className="flex items-center gap-4">
-                <div className="flex aspect-[210/276] w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                <div className="flex aspect-210/276 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
                   {photoPreview ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a local preview of the cropped photo
                     <img src={photoPreview} alt="Student photo preview" className="h-full w-full object-cover" />

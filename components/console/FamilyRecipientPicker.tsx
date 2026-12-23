@@ -40,7 +40,7 @@ export function FamilyRecipientPicker({ students, selected, onChange }: {
   }
 
   return (
-    <fieldset className="space-y-3 rounded-[var(--field-radius)] border border-line p-4">
+    <fieldset className="space-y-3 rounded-(--field-radius) border border-line p-4">
       <legend className="px-1 text-sm font-semibold">Choose students</legend>
       <div className="grid grid-cols-2 gap-2">
         <Button aria-pressed={!scanning} variant={scanning ? "secondary" : "primary"} onClick={() => { setScanning(false); setFeedback(null); }}>
@@ -90,7 +90,7 @@ export function FamilyRecipientPicker({ students, selected, onChange }: {
           </div>
         </div>
       )}
-      <div className="max-h-56 overflow-y-auto rounded-[var(--field-radius)] border border-line">
+      <div className="max-h-56 overflow-y-auto rounded-(--field-radius) border border-line">
         {visible.map((s) => (
           <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
             <input type="checkbox" checked={chosen.has(s.id)} onChange={(e) => onChange(e.target.checked ? [...selected, s.id] : selected.filter((id) => id !== s.id))} />
